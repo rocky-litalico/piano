@@ -1,0 +1,133 @@
+// ピアノ（１２音）のプログラム
+
+const int speaker = 2; // スピーカーは2番ピン
+
+// 鍵盤ボタンのピン番号（6〜13番ピンを使用）
+const int btnDo1 = 6;  
+const int btnRe  = 7;  
+const int btnMi  = 8;  
+const int btnFa  = 9;  
+const int btnSo  = 10;
+const int btnRa  = 11;
+const int btnSi  = 12;
+const int btnDo2 = 13;
+
+// 黒鍵ボタンのピン番号（A5〜A1ピンを使用）
+const int btnDoEs = A5; // ド#
+const int btnReEs = A4; // レ#
+const int btnFaEs = A3; // ファ#
+const int btnSoEs = A2; // ソ#
+const int btnRaEs = A1; // ラ#
+
+// オクターブ切り替えボタンのピン
+const int btnOctUp   = 3;
+const int btnOctDown = 4;
+
+// オクターブ倍率（初期値1.0）
+float octaveScale = 1.0;
+
+// 音律のズレをなくすため、周期を小数点（float）で管理
+float pDo1, pDoEs, pRe, pReEs, pMi, pFa, pFaEs, pSo, pSoEs, pRa, pRaEs, pSi, pDo2;
+
+// 各音の現在の波形の位置（位相）を個別に管理する変数
+float phaseDo1, phaseDoEs, phaseRe, phaseReEs, phaseMi, phaseFa, phaseFaEs, phaseSo, phaseSoEs, phaseRa, phaseRaEs, phaseSi, phaseDo2;
+
+unsigned long lastMicros = 0; // 前回の時間を記録する変数
+bool lastUpState   = HIGH;
+bool lastDownState = HIGH;
+
+// 完全に綺麗な比率（純正律）を保ったままオクターブ計算をおこなう関数
+void updatePeriods() {
+  pDo1 = 3822.33 / octaveScale;
+  pRe  = 3404.83 / octaveScale;
+  pMi  = 3033.98 / octaveScale;
+  pFa  = 2863.69 / octaveScale;
+  pSo  = 2551.02 / octaveScale;
+  pRa  = 2272.73 / octaveScale;
+  pSi  = 2024.70 / octaveScale;
+  pDo2 = 1911.17 / octaveScale;
+
+  pDoEs = 3604.90 / octaveScale; // ド#
+  pReEs = 3211.31 / octaveScale; // レ#
+  pFaEs = 2702.70 / octaveScale; // ファ#
+  pSoEs = 2409.64 / octaveScale; // ソ#
+  pRaEs = 2145.92 / octaveScale; // ラ#
+}
+
+void setup() {
+  pinMode(speaker, OUTPUT);
+ 
+  for (int pin = 6; pin <= 13; pin++) {
+    pinMode(pin, INPUT_PULLUP);
+  }
+  for (int pin = A1; pin <= A5; pin++) {
+    pinMode(pin, INPUT_PULLUP);
+  }
+  pinMode(btnOctUp, INPUT_PULLUP);
+  pinMode(btnOctDown, INPUT_PULLUP);
+
+  updatePeriods();
+  lastMicros = micros(); // 基準時間を初期化
+}
+
+void loop() {
+  unsigned long currentMicros = micros();
+  // 前回のループから「何マイクロ秒」経過したかの差分だけを計算（巻き戻りも自動相殺される）
+  float deltaTime = (float)(currentMicros - lastMicros);
+  lastMicros = currentMicros;
+
+  // オクターブ切り替えボタンの判定
+  bool currentUpState   = digitalRead(btnOctUp);
+  bool currentDownState = digitalRead(btnOctDown);
+
+  if (currentUpState == LOW && lastUpState == HIGH) {
+    if (octaveScale < 2.0) { //最大値★
+      octaveScale = octaveScale * 2.0;
+      updatePeriods();
+    }
+    delay(50);
+  }
+  lastUpState = currentUpState;
+
+  if (currentDownState == LOW && lastDownState == HIGH) {
+    if (octaveScale > 0.25) { //最小値★
+      octaveScale = octaveScale / 2.0;
+      updatePeriods();
+    }
+    delay(50);
+  }
+  lastDownState = currentDownState;
+
+  // 各音の波形計算（差分を足し算して進めていく方式）
+  int signalSum = 0;  
+  int activeNotes = 0;
+
+  // 各音の位相を前進させ、周期を超えたらループさせる
+  // 白鍵
+  if (digitalRead(btnDo1) == LOW) { phaseDo1 = fmod(phaseDo1 + deltaTime, pDo1); signalSum += (phaseDo1 < pDo1 / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnRe)  == LOW) { phaseRe  = fmod(phaseRe  + deltaTime, pRe ); signalSum += (phaseRe  < pRe  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnMi)  == LOW) { phaseMi  = fmod(phaseMi  + deltaTime, pMi ); signalSum += (phaseMi  < pMi  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnFa)  == LOW) { phaseFa  = fmod(phaseFa  + deltaTime, pFa ); signalSum += (phaseFa  < pFa  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnSo)  == LOW) { phaseSo  = fmod(phaseSo  + deltaTime, pSo ); signalSum += (phaseSo  < pSo  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnRa)  == LOW) { phaseRa  = fmod(phaseRa  + deltaTime, pRa ); signalSum += (phaseRa  < pRa  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnSi)  == LOW) { phaseSi  = fmod(phaseSi  + deltaTime, pSi ); signalSum += (phaseSi  < pSi  / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnDo2) == LOW) { phaseDo2 = fmod(phaseDo2 + deltaTime, pDo2); signalSum += (phaseDo2 < pDo2 / 2.0) ? 1 : 0; activeNotes++; }
+
+  // 黒鍵
+  if (digitalRead(btnDoEs) == LOW) { phaseDoEs = fmod(phaseDoEs + deltaTime, pDoEs); signalSum += (phaseDoEs < pDoEs / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnReEs) == LOW) { phaseReEs = fmod(phaseReEs + deltaTime, pReEs); signalSum += (phaseReEs < pReEs / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnFaEs) == LOW) { phaseFaEs = fmod(phaseFaEs + deltaTime, pFaEs); signalSum += (phaseFaEs < pFaEs / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnSoEs) == LOW) { phaseSoEs = fmod(phaseSoEs + deltaTime, pSoEs); signalSum += (phaseSoEs < pSoEs / 2.0) ? 1 : 0; activeNotes++; }
+  if (digitalRead(btnRaEs) == LOW) { phaseRaEs = fmod(phaseRaEs + deltaTime, pRaEs); signalSum += (phaseRaEs < pRaEs / 2.0) ? 1 : 0; activeNotes++; }
+
+  // 出力処理
+  if (activeNotes > 0) {
+    if (signalSum >= (activeNotes + 1) / 2) {
+      digitalWrite(speaker, HIGH);
+    } else {
+      digitalWrite(speaker, LOW);
+    }
+  } else {
+    digitalWrite(speaker, LOW);
+  }
+}
