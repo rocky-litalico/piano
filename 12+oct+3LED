@@ -30,14 +30,14 @@ const int btnOctUp   = 3;
 const int btnOctDown = 4;
 
 // LEDが調べる周波数範囲（Hz）の下限と上限設定
-const float RED_MIN_HZ   = 300.0f;  // 赤（高音）：下限周波数 [Hz] この値以上で赤が点灯し始める
+const float RED_MIN_HZ   = 250.0f;  // 赤（高音）：下限周波数 [Hz] この値以上で赤が点灯し始める
 const float RED_MAX_HZ   = 1000.0f; // 赤（高音）：上限周波数 [Hz] この値以上で赤が最大輝度になる
 
 const float BLUE_MIN_HZ  = 65.0f;   // 青（低音）：下限周波数 [Hz] この値以下で青が最大輝度になる
 const float BLUE_MAX_HZ  = 500.0f;  // 青（低音）：上限周波数 [Hz] この値以上で青が消灯に近づく
 
-const float GREEN_MIN_HZ = 100.0f;  // 緑（中音）：下限周波数 [Hz] 中音域として反応し始める下限
-const float GREEN_MAX_HZ = 500.0f;  // 緑（中音）：上限周波数 [Hz] 中音域として反応し終わる上限
+const float GREEN_MIN_HZ = 75.0f;  // 緑（中音）：下限周波数 [Hz] 中音域として反応し始める下限
+const float GREEN_MAX_HZ = 900.0f;  // 緑（中音）：上限周波数 [Hz] 中音域として反応し終わる上限
 
 // オクターブ倍率（初期値）
 float octaveScale = 1.0;
@@ -118,14 +118,16 @@ void updateLedFromOutputSignal() {
     // 緑（中音域）：GREEN_MIN_HZ 〜 GREEN_MAX_HZ の中心付近で山なりになるよう計算
     float greenCenter = (GREEN_MIN_HZ + GREEN_MAX_HZ) * 0.5f;
     float greenHalfSpan = max(1.0f, (GREEN_MAX_HZ - GREEN_MIN_HZ) * 0.5f);
+    // 緑（中音域）：GREEN_MIN_HZ 〜 GREEN_MAX_HZ の範囲内でのみ反応させる
     float midFreqBand = 1.0f - constrain(fabs(estFreqHz - greenCenter) / greenHalfSpan, 0.0f, 1.0f);
-    float dutyActivity = constrain(highDuty * 1.4f, 0.0f, 1.0f);
-    targetGreen = constrain((midFreqBand * 0.75f + dutyActivity * 0.35f) * 255.0f, 0.0f, 255.0f);
+    // 範囲外（midFreqBand == 0.0f）では重みも 0 になるように掛ける
+    float dutyWeight = 0.75f + 0.25f * constrain(highDuty * 1.4f, 0.0f, 1.0f);
+    targetGreen = constrain(midFreqBand * dutyWeight * 255.0f, 0.0f, 255.0f);
   }
 
   // 【残光・減衰の加減調整箇所】
   const float riseFactor = 0.50f; //立ち上がりの速さ（0.0〜1.0、大きいほど速く点灯）
-  const float fallFactor = 0.75f; //減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
+  const float fallFactor = 0.70f; //減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
 
   redLevel   = (targetRed   > redLevel)   ? (redLevel   + (targetRed   - redLevel)   * riseFactor) : (redLevel   * fallFactor);
   greenLevel = (targetGreen > greenLevel) ? (greenLevel + (targetGreen - greenLevel) * riseFactor) : (greenLevel * fallFactor);
