@@ -125,7 +125,7 @@ void updateLedFromOutputSignal() {
 
   // 【残光・減衰の加減調整箇所】
   const float riseFactor = 0.50f; //立ち上がりの速さ（0.0〜1.0、大きいほど速く点灯）
-  const float fallFactor = 0.50f; //減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
+  const float fallFactor = 0.75f; //減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
 
   redLevel   = (targetRed   > redLevel)   ? (redLevel   + (targetRed   - redLevel)   * riseFactor) : (redLevel   * fallFactor);
   greenLevel = (targetGreen > greenLevel) ? (greenLevel + (targetGreen - greenLevel) * riseFactor) : (greenLevel * fallFactor);
