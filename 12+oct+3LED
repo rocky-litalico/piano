@@ -1,9 +1,9 @@
-// ピアノ（１２音）＋ 出力波形（推定周波数 Hz）ベース3色LED表示プログラム
-// 3色LED（カソードコモン想定）：5番=赤(高音域), 9番=緑(中音域), 10番=青(低音域)
+// ピアノ（12音）＋ 出力波形(Hz)に応じて3色LED点灯プログラム
+// 3色LED : 5番=赤(高音域), 9番=緑(中音域), 10番=青(低音域)
 
 const int speaker = 2; // スピーカーは2番ピン
 
-// 鍵盤ボタンのピン番号（FaはA0、Soは1番へ移動済み）
+// 鍵盤ボタンのピン番号
 const int btnDo1 = 6;
 const int btnRe  = 7;
 const int btnMi  = 8;
@@ -20,7 +20,7 @@ const int btnFaEs = A3; // ファ#
 const int btnSoEs = A2; // ソ#
 const int btnRaEs = A1; // ラ#
 
-// 3色LED用PWMピン
+// 3色LED用ピン
 const int ledRed   = 5;  // 高音域
 const int ledGreen = 9;  // 中音域
 const int ledBlue  = 10; // 低音域
@@ -30,7 +30,6 @@ const int btnOctUp   = 3;
 const int btnOctDown = 4;
 
 // LEDが調べる周波数範囲（Hz）の下限と上限設定
-
 const float RED_MIN_HZ   = 300.0f;  // 赤（高音）：下限周波数 [Hz] この値以上で赤が点灯し始める
 const float RED_MAX_HZ   = 1000.0f; // 赤（高音）：上限周波数 [Hz] この値以上で赤が最大輝度になる
 
@@ -39,22 +38,21 @@ const float BLUE_MAX_HZ  = 500.0f;  // 青（低音）：上限周波数 [Hz] �
 
 const float GREEN_MIN_HZ = 100.0f;  // 緑（中音）：下限周波数 [Hz] 中音域として反応し始める下限
 const float GREEN_MAX_HZ = 500.0f;  // 緑（中音）：上限周波数 [Hz] 中音域として反応し終わる上限
-// =========================================================
 
-// オクターブ倍率（初期値1.0）
+// オクターブ倍率（初期値）
 float octaveScale = 1.0;
 
-// 音律のズレをなくすため、周期を小数点（float）で管理
+// 音律のズレをなくすため、周期を小数点で管理
 float pDo1, pDoEs, pRe, pReEs, pMi, pFa, pFaEs, pSo, pSoEs, pRa, pRaEs, pSi, pDo2;
 
-// 各音の現在の波形の位置（位相）を個別に管理する変数
+// 各音の現在の波形の位相を個別に管理する変数
 float phaseDo1, phaseDoEs, phaseRe, phaseReEs, phaseMi, phaseFa, phaseFaEs, phaseSo, phaseSoEs, phaseRa, phaseRaEs, phaseSi, phaseDo2;
 
 unsigned long lastMicros = 0; // 前回の時間を記録する変数
 bool lastUpState   = HIGH;
 bool lastDownState = HIGH;
 
-// 出力波形（currentOutLevel）のみを観測する変数
+// 出力波形のみを観測する変数
 int lastOutLevel = LOW;
 unsigned long edgeCount = 0;        // 出力波形の反転（立ち上がり・立ち下がり）回数
 unsigned long highSampleCount = 0;  // 出力がHIGHだったサンプル数
@@ -67,7 +65,7 @@ float redLevel   = 0.0;
 float greenLevel = 0.0;
 float blueLevel  = 0.0;
 
-// 完全に綺麗な比率（純正律）を保ったままオクターブ計算をおこなう関数
+// 綺麗な比率（純正律）を保ったままオクターブ計算をおこなう関数
 void updatePeriods() {
   pDo1 = 3822.33 / octaveScale;
   pRe  = 3404.83 / octaveScale;
@@ -126,16 +124,13 @@ void updateLedFromOutputSignal() {
   }
 
   // 【残光・減衰の加減調整箇所】
-  // riseFactor：立ち上がりの速さ（0.0〜1.0、大きいほど速く点灯）
-  // fallFactor：減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
-  const float riseFactor = 0.55f;
-  const float fallFactor = 0.82f;
+  const float riseFactor = 0.50f; //立ち上がりの速さ（0.0〜1.0、大きいほど速く点灯）
+  const float fallFactor = 0.50f; //減衰の速さ（0.0〜1.0未満、大きいほど残光が長く残る）
 
   redLevel   = (targetRed   > redLevel)   ? (redLevel   + (targetRed   - redLevel)   * riseFactor) : (redLevel   * fallFactor);
   greenLevel = (targetGreen > greenLevel) ? (greenLevel + (targetGreen - greenLevel) * riseFactor) : (greenLevel * fallFactor);
   blueLevel  = (targetBlue  > blueLevel)  ? (blueLevel  + (targetBlue  - blueLevel)  * riseFactor) : (blueLevel  * fallFactor);
 
-  // アノードコモンの3色LEDを使う場合は 255 - (int)... に変更してください
   analogWrite(ledRed,   (int)constrain(redLevel,   0, 255));
   analogWrite(ledGreen, (int)constrain(greenLevel, 0, 255));
   analogWrite(ledBlue,  (int)constrain(blueLevel,  0, 255));
@@ -157,7 +152,7 @@ void setup() {
   analogWrite(ledBlue, 0);
 
   for (int pin = 6; pin <= 13; pin++) {
-    if (pin != 9 && pin != 10) { // 9番・10番はLED PWMピンへ変更済み
+    if (pin != 9 && pin != 10) {
       pinMode(pin, INPUT_PULLUP);
     }
   }
@@ -177,7 +172,7 @@ void setup() {
 
 void loop() {
   unsigned long currentMicros = micros();
-  // 前回のループから「何マイクロ秒」経過したかの差分だけを計算（巻き戻りも自動相殺される）
+  // 前回のループから何マイクロ秒経過したかの差分だけを計算
   float deltaTime = (float)(currentMicros - lastMicros);
   lastMicros = currentMicros;
 
@@ -186,7 +181,7 @@ void loop() {
   bool currentDownState = digitalRead(btnOctDown);
 
   if (currentUpState == LOW && lastUpState == HIGH) {
-    if (octaveScale < 2.0) { //最大値★
+    if (octaveScale < 2.0) { //最大値を設定
       octaveScale = octaveScale * 2.0;
       updatePeriods();
     }
@@ -195,7 +190,7 @@ void loop() {
   lastUpState = currentUpState;
 
   if (currentDownState == LOW && lastDownState == HIGH) {
-    if (octaveScale > 0.25) { //最小値★
+    if (octaveScale > 0.25) { //最小値を設定
       octaveScale = octaveScale / 2.0;
       updatePeriods();
     }
